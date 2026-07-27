@@ -1,13 +1,12 @@
 {
   "name": "piper-reader",
   "displayName": "Piper Reader",
-  "description": "Read files aloud using piper-tts via piper-reader (Linux, macOS, Windows)",
-  "version": "0.0.2",
+  "description": "Read files aloud using piper-tts via piper-reader",
+  "version": "0.0.3",
   "publisher": "Lines",
   "repository": { "type": "git", "url": "https://github.com/linellazatin/piper-tts-reader" },
   "engines": { "vscode": "^1.75.0" },
   "categories": ["Machine Learning", "Other"],
-  "activationEvents": ["onCommand:piper-reader.readFile", "onCommand:piper-reader.saveFile"],
   "main": "./extension.js",
   "contributes": {
     "commands": [

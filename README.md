@@ -14,12 +14,22 @@ Read any text or markdown file aloud using [piper-tts](https://github.com/OHF-vo
 
 > - ![Screenshot - Tab menu](samples/ss-tab-menu.png)
 > - ![Screenshot - Reader settings](samples/ss-settings.png)
-> - ![Screenshot - Reader status](samples/ss-reader-status.png)
+> - ![Screenshot - Reader status](samples/ss-reader-status-01.png)
+> - ![Screenshot - Reader status- CLI](samples/ss-reader-status-cli.png)
 
 ## Planned additional features
 
-- Per selection read (on-going)
-- Paragraph skips while reading (on-going)
+- TBD
+
+## Platform Compatibility
+
+| Platform | Status | Notes |
+|---|---|---|
+| Linux | Supported | Fully tested |
+| macOS | Supported | Requires `brew install sox` and `pip install piper-tts` |
+| Windows | Not supported | Requires bash and sox; WSL audio routing is not officially supported |
+
+---
 
 ## Why?
 
@@ -58,8 +68,10 @@ Or via the UI: Extensions panel -> `...` -> "Install from VSIX..."
 ### Requirements
 
 - `piper-tts` -- `pip install piper-tts`
-- `sox` -- `sudo dnf install sox` / `brew install sox`
+- `sox` -- `sudo dnf install sox` (Linux) / `brew install sox` (macOS)
 - At least one piper voice model (`.onnx` + `.onnx.json`)
+
+> **Windows:** not supported. The extension relies on a bash script and sox for audio playback. WSL is not officially supported either.
 
 ### Setup
 
@@ -76,13 +88,15 @@ Open **Settings** (`Ctrl+,`) and search for `Piper Reader`. Set at minimum:
 Right-click any open editor tab:
 
 
-| Command        | Action                               |
-| ---------------- | -------------------------------------- |
-| **Piper Read** | Read the file aloud immediately      |
-| **Piper Save** | Render to WAV -- opens a save dialog |
-| **Piper Stop** | Stop current playback                |
+| Command        | Action                                                                 |
+| ---------------- | ---------------------------------------------------------------------- |
+| **Piper Read** | Read the file aloud, or read the current selection if text is selected |
+| **Piper Save** | Render to WAV -- opens a save dialog                                   |
+| **Piper Stop** | Stop current playback                                                  |
 
-Click the status bar item (shown while reading) to stop playback at any time.
+Click the status bar item (shown while reading) to stop playback at any time. The status bar also shows per-paragraph progress (`[1/5] generating...`) as the file is processed.
+
+**Selection mode:** highlight any text in the active editor before invoking Piper Read and only the selected text will be spoken. If nothing is selected, the whole file is read.
 
 ### All Settings
 
@@ -106,12 +120,13 @@ Click the status bar item (shown while reading) to stop playback at any time.
 
 ### Requirements
 
+| Dependency  | Linux                    | macOS                  |
+| ------------- | -------------------------- | ------------------------ |
+| `piper-tts` | `pip install piper-tts`  | `pip install piper-tts` |
+| `sox`       | `sudo dnf install sox`   | `brew install sox`     |
+| `curl`      | Usually pre-installed    | Pre-installed          |
 
-| Dependency  | Install                                     |
-| ------------- | --------------------------------------------- |
-| `piper-tts` | `pip install piper-tts`                     |
-| `sox`       | `sudo dnf install sox` / `brew install sox` |
-| `curl`      | Usually pre-installed                       |
+> **Windows:** not supported. The script requires bash and sox. Windows users would need WSL, but audio routing via WSL is not officially supported.
 
 ### Install
 

@@ -5,7 +5,7 @@ set -euo pipefail
 # piper-reader -- wrapper around piper-tts for reading text/markdown aloud
 # ---------------------------------------------------------------------------
 
-SCRIPT_DIR="$(dirname "$(realpath "$0")")"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd -P)"
 if [[ -n "${PIPER_READER_CONFIG:-}" ]]; then
     CONFIG_FILE="$PIPER_READER_CONFIG"
 elif [[ -f "$SCRIPT_DIR/piper-reader.conf" ]]; then
