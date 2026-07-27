@@ -7,7 +7,6 @@
   "repository": { "type": "git", "url": "https://github.com/linellazatin/piper-tts-reader" },
   "engines": { "vscode": "^1.75.0" },
   "categories": ["Machine Learning", "Other"],
-  "activationEvents": ["onCommand:piper-reader.readFile", "onCommand:piper-reader.saveFile"],
   "main": "./extension.js",
   "contributes": {
     "commands": [
