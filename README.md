@@ -1,16 +1,45 @@
 # piper-reader
 
-Read any text or markdown file aloud using [piper-tts](https://github.com/OHF-voice/piper1-gpl) -- a fast, local, offline text-to-speech engine. Available as a VSCodium/VS Code extension and a standalone CLI script.
+Read any text or markdown file aloud using [piper-tts](https://github.com/OHF-voice/piper1-gpl) - a fast, local, offline text-to-speech engine. Available as a VSCodium/VS Code extension and a standalone CLI script.
 
 ## Features
 
-- Reads plain text and markdown files aloud via piper-tts
+- Reads plain text and markdown files aloud via piper-tts (own installation, called via wrapper)
 - Strips markdown syntax before speaking (no asterisks, hashes, or bracket noise)
 - Paragraph-by-paragraph generation with progress display
-- Pitch-preserving speed control via sox tempo
+- Pitch-preserving speed control via sox tempo (settings)
 - Save output to WAV file
 - Download voice models directly from Hugging Face
 - VSCodium/VS Code extension with tab context menu integration
+
+> - ![Screenshot - Tab menu](samples/ss-tab-menu.png)
+> - ![Screenshot - Reader settings](samples/ss-settings.png)
+> - ![Screenshot - Reader status](samples/ss-reader-status.png)
+
+## Planned additional features
+
+- Per selection read (on-going)
+- Paragraph skips while reading (on-going)
+
+## Why?
+
+This project started out of frustration - I just wanted a simple way to listen to long Markdown files, technical documentation, notes, and personal write-ups while doing something else. I assumed there would already be a lightweight extension for VSCodium that worked offline with Piper TTS - but there wasn't.
+
+Most text-to-speech extensions I found depended on cloud services, browser APIs, subscriptions, API keys, or online accounts. Others were difficult to configure, weren't available in the Open VSX marketplace, or simply didn't fit the workflow I wanted. While offline and local-first TTS tools are becoming more common, many solutions still focus on web services or broader platforms rather than a simple editor integration.
+
+So I stopped searching, and started building. Piper Reader is the tool I wanted to install (I think lol):
+
+- Read Markdown and text files directly from the editor.
+- Completely offline.
+- No API keys.
+- No subscriptions.
+- No accounts.
+- Uses your own local Piper voice models (download it yourself).
+- Simple enough to set up once and forget about.
+
+If it saves someone else from spending an evening searching through extension marketplaces like I did, then building it was worth it.
+
+> This isn't trying to be the most feature-rich TTS extension. It's trying to be the one that gets out of your way and lets you listen to your documents.
 
 ---
 
@@ -21,7 +50,7 @@ Read any text or markdown file aloud using [piper-tts](https://github.com/OHF-vo
 Install from VSIX:
 
 ```bash
-codium --install-extension piper-reader-0.0.1.vsix
+codium --install-extension piper-reader-0.0.x.vsix
 ```
 
 Or via the UI: Extensions panel -> `...` -> "Install from VSIX..."
@@ -36,37 +65,40 @@ Or via the UI: Extensions panel -> `...` -> "Install from VSIX..."
 
 Open **Settings** (`Ctrl+,`) and search for `Piper Reader`. Set at minimum:
 
-| Setting | Description |
-|---|---|
+
+| Setting                 | Description                                                                  |
+| ------------------------- | ------------------------------------------------------------------------------ |
 | `piperReader.voicesDir` | **Required.** Path to your voice models directory (e.g. `/home/user/voices`) |
-| `piperReader.model` | Voice model bare name (e.g. `en_US-amy-medium`) or full path |
+| `piperReader.model`     | Voice model bare name (e.g.`en_US-amy-medium`) or full path                  |
 
 ### Usage
 
 Right-click any open editor tab:
 
-| Command | Action |
-|---|---|
-| **Piper Read** | Read the file aloud immediately |
+
+| Command        | Action                               |
+| ---------------- | -------------------------------------- |
+| **Piper Read** | Read the file aloud immediately      |
 | **Piper Save** | Render to WAV -- opens a save dialog |
-| **Piper Stop** | Stop current playback |
+| **Piper Stop** | Stop current playback                |
 
 Click the status bar item (shown while reading) to stop playback at any time.
 
 ### All Settings
 
-| Setting | Default | Description |
-|---|---|---|
-| `piperReader.voicesDir` | _(empty)_ | Directory containing voice model `.onnx` files |
-| `piperReader.model` | `en_US-amy-medium` | Voice model name or full path |
-| `piperReader.lengthScale` | `1.0` | Phoneme length / speed (higher = slower) |
-| `piperReader.noiseScale` | `0.9` | Expressiveness / variation |
-| `piperReader.noiseW` | `0.85` | Phoneme width noise |
-| `piperReader.sentenceSilence` | `0.4` | Seconds of silence after each sentence |
-| `piperReader.volume` | `0.75` | Volume multiplier |
-| `piperReader.tempo` | `1.1` | Pitch-preserving speed (1.0=normal, 0.9=10% slower) |
-| `piperReader.soxGain` | `-1` | Sox gain in dB to prevent clipping |
-| `piperReader.speaker` | _(empty)_ | Speaker ID for multi-speaker models |
+
+| Setting                       | Default            | Description                                         |
+| ------------------------------- | -------------------- | ----------------------------------------------------- |
+| `piperReader.voicesDir`       | _(empty)_          | Directory containing voice model`.onnx` files       |
+| `piperReader.model`           | `en_US-amy-medium` | Voice model name or full path                       |
+| `piperReader.lengthScale`     | `1.0`              | Phoneme length / speed (higher = slower)            |
+| `piperReader.noiseScale`      | `0.9`              | Expressiveness / variation                          |
+| `piperReader.noiseW`          | `0.85`             | Phoneme width noise                                 |
+| `piperReader.sentenceSilence` | `0.4`              | Seconds of silence after each sentence              |
+| `piperReader.volume`          | `0.75`             | Volume multiplier                                   |
+| `piperReader.tempo`           | `1.1`              | Pitch-preserving speed (1.0=normal, 0.9=10% slower) |
+| `piperReader.soxGain`         | `-1`               | Sox gain in dB to prevent clipping                  |
+| `piperReader.speaker`         | _(empty)_          | Speaker ID for multi-speaker models                 |
 
 ---
 
@@ -74,11 +106,12 @@ Click the status bar item (shown while reading) to stop playback at any time.
 
 ### Requirements
 
-| Dependency | Install |
-|---|---|
-| `piper-tts` | `pip install piper-tts` |
-| `sox` | `sudo dnf install sox` / `brew install sox` |
-| `curl` | Usually pre-installed |
+
+| Dependency  | Install                                     |
+| ------------- | --------------------------------------------- |
+| `piper-tts` | `pip install piper-tts`                     |
+| `sox`       | `sudo dnf install sox` / `brew install sox` |
+| `curl`      | Usually pre-installed                       |
 
 ### Install
 
@@ -134,6 +167,7 @@ SAMPLE_RATE=22050
 ```
 
 Config resolution order:
+
 1. `PIPER_READER_CONFIG` env var (if set, path to a config file)
 2. `piper-reader.conf` beside the script (if present)
 3. Baked-in defaults (no `VOICES_DIR` -- must be set explicitly)
@@ -171,24 +205,25 @@ cat article.txt | ./piper-reader
 
 ### Flag Reference
 
-| Flag | Description |
-|---|---|
-| `-m`, `--model MODEL` | Model path or bare name (resolved against `VOICES_DIR`) |
-| `--voices-dir DIR` | Directory containing voice models |
-| `-l`, `--length-scale N` | Phoneme length / speed (higher = slower) |
-| `-n`, `--noise-scale N` | Generator noise / expressiveness |
-| `-w`, `--noise-w N` | Phoneme width noise |
-| `-s`, `--speaker ID` | Speaker ID for multi-speaker models |
-| `--sentence-silence N` | Seconds of silence after each sentence |
-| `--volume N` | Volume multiplier |
-| `--tempo N` | Pitch-preserving speed (1.0=normal, 0.9=10% slower) |
-| `--sox-gain N` | Sox gain in dB to prevent clipping |
-| `--no-normalize` | Disable piper audio normalization |
-| `-o`, `--output FILE.wav` | Save to WAV instead of playing |
-| `--download NAME` | Download model from [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices) |
-| `--list` | List available models in `VOICES_DIR` |
-| `--debug` | Enable piper debug output |
-| `-h`, `--help` | Show help |
+
+| Flag                      | Description                                                                            |
+| --------------------------- | ---------------------------------------------------------------------------------------- |
+| `-m`, `--model MODEL`     | Model path or bare name (resolved against`VOICES_DIR`)                                 |
+| `--voices-dir DIR`        | Directory containing voice models                                                      |
+| `-l`, `--length-scale N`  | Phoneme length / speed (higher = slower)                                               |
+| `-n`, `--noise-scale N`   | Generator noise / expressiveness                                                       |
+| `-w`, `--noise-w N`       | Phoneme width noise                                                                    |
+| `-s`, `--speaker ID`      | Speaker ID for multi-speaker models                                                    |
+| `--sentence-silence N`    | Seconds of silence after each sentence                                                 |
+| `--volume N`              | Volume multiplier                                                                      |
+| `--tempo N`               | Pitch-preserving speed (1.0=normal, 0.9=10% slower)                                    |
+| `--sox-gain N`            | Sox gain in dB to prevent clipping                                                     |
+| `--no-normalize`          | Disable piper audio normalization                                                      |
+| `-o`, `--output FILE.wav` | Save to WAV instead of playing                                                         |
+| `--download NAME`         | Download model from [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices) |
+| `--list`                  | List available models in`VOICES_DIR`                                                   |
+| `--debug`                 | Enable piper debug output                                                              |
+| `-h`, `--help`            | Show help                                                                              |
 
 ### Markdown Stripping
 
