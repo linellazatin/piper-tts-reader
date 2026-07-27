@@ -53,29 +53,41 @@ function activate(context) {
     context.subscriptions.push(statusItem);
 
     const readCmd = vscode.commands.registerCommand('piper-reader.readFile', (uri) => {
-        const filePath = uri ? uri.fsPath : vscode.window.activeTextEditor?.document.uri.fsPath;
-        if (!filePath) {
-            vscode.window.showErrorMessage('Piper Reader: no file to read.');
-            return;
-        }
+        const cfg = vscode.workspace.getConfiguration('piperReader');
+        if (!validateConfig(cfg)) return;
 
         stopReading();
 
-        const cfg = vscode.workspace.getConfiguration('piperReader');
-        if (!validateConfig(cfg)) return;
         const scriptPath = path.join(__dirname, 'piper-reader');
-        const args = [...buildArgs(cfg), filePath];
+        const baseArgs = buildArgs(cfg);
+        const editor = vscode.window.activeTextEditor;
+        const selection = editor && !editor.selection.isEmpty
+            ? editor.document.getText(editor.selection)
+            : null;
 
-        activeProc = spawn(scriptPath, args, { stdio: 'ignore', detached: true });
+        if (selection) {
+            activeProc = spawn(scriptPath, baseArgs, { stdio: ['pipe', 'ignore', 'pipe'], detached: true });
+            activeProc.stdin.write(selection);
+            activeProc.stdin.end();
+            statusItem.text = `$(sync~spin) selection  $(primitive-square)`;
+        } else {
+            const filePath = uri ? uri.fsPath : editor?.document.uri.fsPath;
+            if (!filePath) {
+                vscode.window.showErrorMessage('Piper Reader: no file to read.');
+                return;
+            }
+            activeProc = spawn(scriptPath, [...baseArgs, filePath], { stdio: ['ignore', 'ignore', 'pipe'], detached: true });
+            statusItem.text = `$(sync~spin) ${path.basename(filePath)}  $(primitive-square)`;
+        }
 
-        statusItem.text = `$(unmute) ${path.basename(filePath)}  $(primitive-square)`;
+        activeProc.stderr.on('data', (chunk) => {
+            const line = chunk.toString().replace(/\r/g, '\n').trim().split('\n').filter(Boolean).pop();
+            if (line) statusItem.text = `$(sync~spin) ${line}  $(primitive-square)`;
+        });
+
         statusItem.tooltip = 'Click to stop Piper Reader';
         statusItem.show();
-
-        activeProc.on('exit', () => {
-            activeProc = null;
-            statusItem.hide();
-        });
+        activeProc.on('exit', () => { activeProc = null; statusItem.hide(); });
     });
 
     const stopCmd = vscode.commands.registerCommand('piper-reader.stop', () => {

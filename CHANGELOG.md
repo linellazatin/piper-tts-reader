@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.0.3] - 2026-07-27
+
+### Added
+- Selection read: `Piper Read` now reads selected text if any is highlighted in the active editor; falls back to whole file if nothing is selected
+- Per-paragraph progress display in the VSCodium status bar (`[1/5] generating...`) streamed live from the script's stderr
+
+### Fixed
+- Replaced `realpath` with `cd && pwd -P` for macOS compatibility (`realpath` is not built-in on macOS)
+
+### Changed
+- Platform compatibility clarified: Linux and macOS supported; Windows not supported
+- `package.json` categories updated to `Machine Learning` and `Other`
+
 ## [0.0.2] - 2026-07-23
 
 ### Changed
