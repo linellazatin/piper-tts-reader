@@ -98,7 +98,6 @@ strip_markdown() {
         -e 's/\*\([^*]*\)\*/\1/g' \
         -e '/^[[:space:]]*[-*=]\{3,\}[[:space:]]*$/d' \
     | cat -s
-    # ponytail: cat -s collapses multiple blank lines to one -- no awk needed
 }
 
 # ---------------------------------------------------------------------------
@@ -264,7 +263,6 @@ with open('$OUTPUT_FILE','wb') as f:
         echo "Saved to $OUTPUT_FILE" >&2
     else
         # Live playback: split into paragraphs, one piper call each.
-        # perl splits on blank lines and emits NUL-terminated records (BSD awk drops \0)
         local n=0
         printf '%s\n' "$text" \
           | perl -0777 -ne 'for (split /\n\n+/) { print "$_\0" if /\S/ }' \
