@@ -231,7 +231,7 @@ cmd_read() {
 
         local n=0
         printf '%s\n' "$text" \
-          | awk 'BEGIN{RS=""; ORS="\0"} NF{print}' \
+          | perl -0777 -ne 'for (split /\n\n+/) { print "$_\0" if /\S/ }' \
           | while IFS= read -r -d '' para; do
                 n=$((n + 1))
                 printf '\r[%d/%d] generating...' "$n" "$total" >&2
@@ -264,10 +264,10 @@ with open('$OUTPUT_FILE','wb') as f:
         echo "Saved to $OUTPUT_FILE" >&2
     else
         # Live playback: split into paragraphs, one piper call each.
-        # ponytail: awk NUL-separates paragraphs; read -d '' consumes them cleanly
+        # perl splits on blank lines and emits NUL-terminated records (BSD awk drops \0)
         local n=0
         printf '%s\n' "$text" \
-          | awk 'BEGIN{RS=""; ORS="\0"} NF{print}' \
+          | perl -0777 -ne 'for (split /\n\n+/) { print "$_\0" if /\S/ }' \
           | while IFS= read -r -d '' para; do
                 n=$((n + 1))
                 printf '\r[%d/%d] generating...' "$n" "$total" >&2
