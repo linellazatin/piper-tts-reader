@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.0.4] - 2026-07-30
+
+### Fixed
+- `awk` replaced with `perl`: macOS BSD awk silently drops `\0` in `ORS="\0"`, so the NUL-separated paragraph pipeline never fed data into the `while read -d '' loop` - piper was never called, and no TTS occured (for macOS). Replaced both occurrences with `perl -0777 -ne 'for (split /\n\n+/) { print "$_\0" if /\S/ }'` (was `awk 'BEGIN{RS=""; ORS="\0"} NF{print}' \`).
+
 ## [0.0.3] - 2026-07-27
 
 ### Added
