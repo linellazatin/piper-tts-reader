@@ -8,18 +8,16 @@ Read any text or markdown file aloud using [piper-tts](https://github.com/OHF-vo
 - Strips markdown syntax before speaking (no asterisks, hashes, or bracket noise)
 - Paragraph-by-paragraph generation with progress display
 - Pitch-preserving speed control via sox tempo (settings)
+- Pause and resume playback at the exact audio position
 - Save output to WAV file
 - Download voice models directly from Hugging Face
-- VSCodium/VS Code extension with tab context menu integration
+- VSCodium/VS Code extension with context-aware tab menu (no keyboard shortcuts for now, sorry!)
 
 > - ![Screenshot - Tab menu](samples/ss-tab-menu.png)
 > - ![Screenshot - Reader settings](samples/ss-settings.png)
-> - ![Screenshot - Reader status](samples/ss-reader-status-01.png)
-> - ![Screenshot - Reader status- CLI](samples/ss-reader-status-cli.png)
-
-## Planned additional features
-
-- TBD
+> - ![Screenshot - Reader playing](samples/ss-reader-status-01.png)
+> - ![Screenshot - Reader paused](samples/ss-reader-status-02.png)
+> - ![Screenshot - Reader playing- CLI](samples/ss-reader-status-cli.png)
 
 ## Platform Compatibility
 
@@ -85,16 +83,27 @@ Open **Settings** (`Ctrl+,`) and search for `Piper Reader`. Set at minimum:
 
 ### Usage
 
-Right-click any open editor tab:
+Right-click any open editor tab. The menu adapts to the current playback state:
 
+| State | Available commands |
+|---|---|
+| Idle | **Piper Read**, **Piper Save** |
+| Playing | **Piper Pause**, **Piper Stop** |
+| Paused | **Piper Resume**, **Piper Stop** |
 
-| Command        | Action                                                                 |
-| ---------------- | ---------------------------------------------------------------------- |
+| Command | Action |
+|---|---|
 | **Piper Read** | Read the file aloud, or read the current selection if text is selected |
-| **Piper Save** | Render to WAV -- opens a save dialog                                   |
-| **Piper Stop** | Stop current playback                                                  |
+| **Piper Pause** | Freeze playback at the exact audio position |
+| **Piper Resume** | Continue from exactly where it was paused |
+| **Piper Stop** | Stop playback entirely and reset state |
+| **Piper Save** | Render to WAV -- opens a save dialog |
 
-Click the status bar item (shown while reading) to stop playback at any time. The status bar also shows per-paragraph progress (`[1/5] generating...`) as the file is processed.
+Click the status bar item (shown while reading) to stop playback at any time. The status bar shows per-paragraph progress (`[1/5] playing...`) while active, and `Paused [N/M]` when frozen.
+
+![Screenshot - Reader playing](samples/ss-reader-status-01.png)
+![Screenshot - Reader paused](samples/ss-reader-status-02.png)
+![Screenshot - Reader playing- CLI](samples/ss-reader-status-cli.png)
 
 **Selection mode:** highlight any text in the active editor before invoking Piper Read and only the selected text will be spoken. If nothing is selected, the whole file is read.
 

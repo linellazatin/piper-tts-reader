@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.0.5] - 2026-08-01
+
+### Added
+- Pause and Resume support: `Piper Pause` freezes playback at the exact audio position using SIGSTOP; `Piper Resume` continues from that position using SIGCONT — no re-reading, no skipping
+- Context-aware tab menu: commands shown/hidden based on playback state
+  - Idle: `Piper Read`, `Piper Save`
+  - Playing: `Piper Pause`, `Piper Stop`
+  - Paused: `Piper Resume`, `Piper Stop`
+- `--start-para N` CLI flag on `piper-reader` script to skip the first N paragraphs
+
+### Changed
+- Status bar progress label changed from `generating...` to `playing...` for consistency
+- Status bar updates immediately on resume, showing current paragraph progress
+- Updated README (including some sample images)
+
 ## [0.0.4] - 2026-07-30
 
 ### Fixed
