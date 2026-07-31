@@ -29,6 +29,7 @@ SPEAKER=""
 NO_NORMALIZE=0
 DEBUG=0
 OUTPUT_FILE=""
+START_PARA=0
 PIPER_ARGS=()
 TMP_RAW=""
 
@@ -232,8 +233,12 @@ cmd_read() {
         printf '%s\n' "$text" \
           | perl -0777 -ne 'for (split /\n\n+/) { print "$_\0" if /\S/ }' \
           | while IFS= read -r -d '' para; do
+                if [[ $((n + 1)) -le $START_PARA ]]; then
+                    n=$((n + 1))
+                    continue
+                fi
                 n=$((n + 1))
-                printf '\r[%d/%d] generating...' "$n" "$total" >&2
+                printf '\r[%d/%d] playing...' "$n" "$total" >&2
                 # fade in each paragraph (10ms) to eliminate PCM discontinuity clicks.
                 # fade-out omitted: sox needs known length for fade-out on streams.
                 printf '%s\n' "$para" | piper "${PIPER_ARGS[@]}" --output-raw 2>/dev/null \
@@ -267,13 +272,17 @@ with open('$OUTPUT_FILE','wb') as f:
         printf '%s\n' "$text" \
           | perl -0777 -ne 'for (split /\n\n+/) { print "$_\0" if /\S/ }' \
           | while IFS= read -r -d '' para; do
+                if [[ $((n + 1)) -le $START_PARA ]]; then
+                    n=$((n + 1))
+                    continue
+                fi
                 n=$((n + 1))
-                printf '\r[%d/%d] generating...' "$n" "$total" >&2
+                printf '\r[%d/%d] playing...' "$n" "$total" >&2
                 printf '%s\n' "$para" | piper "${PIPER_ARGS[@]}" --output-raw 2>/dev/null \
                   | sox -t raw -r "$SAMPLE_RATE" -e signed -b 16 -c 1 - \
                         -t raw - gain "$SOX_GAIN" fade t 0.01 tempo "$TEMPO"
             done \
-          | { printf '\rPlaying...          \n' >&2
+          | { printf '\rplaying...          \n' >&2
               play -q -t raw -r "$SAMPLE_RATE" -e signed -b 16 -c 1 -; }
     fi
 }
@@ -313,6 +322,8 @@ parse_args() {
                 NO_NORMALIZE=1; shift ;;
             -o|--output)
                 OUTPUT_FILE="$2"; shift 2 ;;
+            --start-para)
+                START_PARA="$2"; shift 2 ;;
             --list)
                 do_list=1; shift ;;
             --download)

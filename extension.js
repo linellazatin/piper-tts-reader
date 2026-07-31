@@ -4,6 +4,12 @@ const path = require('path');
 
 let activeProc = null;
 let statusItem = null;
+let pausedPgid = null; // non-null when paused: the process group ID to SIGCONT
+
+function setPlayState(playing, paused) {
+    vscode.commands.executeCommand('setContext', 'piperReader.isPlaying', playing);
+    vscode.commands.executeCommand('setContext', 'piperReader.isPaused', paused);
+}
 
 function buildArgs(cfg) {
     const args = [];
@@ -47,10 +53,43 @@ function validateConfig(cfg) {
     return true;
 }
 
+function stopReading() {
+    const wasPaused = pausedPgid;
+    pausedPgid = null;
+    setPlayState(false, false);
+    if (activeProc) {
+        try {
+            // If paused (SIGSTOP'd), must SIGCONT before SIGTERM — stopped processes ignore SIGTERM
+            if (wasPaused) process.kill(-activeProc.pid, 'SIGCONT');
+            process.kill(-activeProc.pid, 'SIGTERM');
+        } catch (_) {}
+        activeProc = null;
+        statusItem.hide();
+    }
+    spawn('pkill', ['-f', 'piper-reader'], { stdio: 'ignore' });
+    spawn('pkill', ['-x', 'play'],         { stdio: 'ignore' });
+}
+
+function resumeReading() {
+    if (!pausedPgid) return;
+    const pgid = pausedPgid;
+    pausedPgid = null;
+    try { process.kill(-pgid, 'SIGCONT'); } catch (_) {}
+    setPlayState(true, false);
+    // Restore status bar from paused state — reuse [N/M] if present, else generic
+    const match = statusItem.text.match(/\[(\d+)\/(\d+)\]/);
+    const progress = match ? ` ${match[0]}` : '';
+    statusItem.text = `$(sync~spin)${progress} playing...  $(primitive-square)`;
+    statusItem.tooltip = 'Click to stop Piper Reader';
+}
+
 function activate(context) {
     statusItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left);
     statusItem.command = 'piper-reader.stop';
     context.subscriptions.push(statusItem);
+    
+    // Initialize context keys
+    setPlayState(false, false);
 
     const readCmd = vscode.commands.registerCommand('piper-reader.readFile', (uri) => {
         const cfg = vscode.workspace.getConfiguration('piperReader');
@@ -85,9 +124,31 @@ function activate(context) {
             if (line) statusItem.text = `$(sync~spin) ${line}  $(primitive-square)`;
         });
 
+        setPlayState(true, false);
         statusItem.tooltip = 'Click to stop Piper Reader';
         statusItem.show();
-        activeProc.on('exit', () => { activeProc = null; statusItem.hide(); });
+        activeProc.on('exit', () => {
+            activeProc = null;
+            if (!pausedPgid) { setPlayState(false, false); statusItem.hide(); }
+        });
+    });
+
+    const pauseCmd = vscode.commands.registerCommand('piper-reader.pause', () => {
+        if (!activeProc) return;
+        const pgid = activeProc.pid;
+        pausedPgid = pgid;
+        try { process.kill(-pgid, 'SIGSTOP'); } catch (_) {}
+        setPlayState(false, true);
+        // Update status bar but keep showing — activeProc still alive (just frozen)
+        const match = statusItem.text.match(/\[(\d+)\/(\d+)\]/);
+        const progress = match ? ` ${match[0]}` : '';
+        statusItem.text = `$(debug-pause) Paused${progress}  $(primitive-square)`;
+        statusItem.tooltip = 'Click to stop';
+    });
+
+    const resumeCmd = vscode.commands.registerCommand('piper-reader.resume', () => {
+        if (!pausedPgid) return;
+        resumeReading();
     });
 
     const stopCmd = vscode.commands.registerCommand('piper-reader.stop', () => {
@@ -135,17 +196,7 @@ function activate(context) {
         });
     });
 
-    context.subscriptions.push(readCmd, stopCmd, saveCmd);
-}
-
-function stopReading() {
-    if (activeProc) {
-        try { process.kill(-activeProc.pid, 'SIGTERM'); } catch (_) {}
-        activeProc = null;
-        statusItem.hide();
-    }
-    spawn('pkill', ['-f', 'piper-reader'], { stdio: 'ignore' });
-    spawn('pkill', ['-x', 'play'],         { stdio: 'ignore' });
+    context.subscriptions.push(readCmd, pauseCmd, resumeCmd, stopCmd, saveCmd);
 }
 
 function deactivate() {

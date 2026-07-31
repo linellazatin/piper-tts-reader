@@ -2,7 +2,7 @@
   "name": "piper-reader",
   "displayName": "Piper Reader",
   "description": "Read files aloud using piper-tts via piper-reader",
-  "version": "0.0.4",
+  "version": "0.0.5",
   "publisher": "Lines",
   "repository": { "type": "git", "url": "https://github.com/linellazatin/piper-tts-reader" },
   "engines": { "vscode": "^1.75.0" },
@@ -13,6 +13,14 @@
       {
         "command": "piper-reader.readFile",
         "title": "Piper Read"
+      },
+      {
+        "command": "piper-reader.pause",
+        "title": "Piper Pause"
+      },
+      {
+        "command": "piper-reader.resume",
+        "title": "Piper Resume"
       },
       {
         "command": "piper-reader.stop",
@@ -27,15 +35,28 @@
       "editor/title/context": [
         {
           "command": "piper-reader.readFile",
-          "group": "navigation"
+          "group": "navigation@1",
+          "when": "!piperReader.isPlaying && !piperReader.isPaused"
+        },
+        {
+          "command": "piper-reader.pause",
+          "group": "navigation@2",
+          "when": "piperReader.isPlaying"
+        },
+        {
+          "command": "piper-reader.resume",
+          "group": "navigation@3",
+          "when": "piperReader.isPaused"
         },
         {
           "command": "piper-reader.stop",
-          "group": "navigation"
+          "group": "navigation@4",
+          "when": "piperReader.isPlaying || piperReader.isPaused"
         },
         {
           "command": "piper-reader.saveFile",
-          "group": "navigation"
+          "group": "navigation@5",
+          "when": "!piperReader.isPlaying && !piperReader.isPaused"
         }
       ]
     },
