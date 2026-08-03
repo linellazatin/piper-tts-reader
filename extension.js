@@ -38,6 +38,13 @@ function buildArgs(cfg) {
     return args;
 }
 
+function buildEnv(cfg) {
+    const piperPath = cfg.get('piperPath');
+    const env = { ...process.env };
+    if (piperPath) env.PIPER_BIN = piperPath;
+    return env;
+}
+
 function validateConfig(cfg) {
     const voicesDir = cfg.get('voicesDir');
     if (!voicesDir) {
@@ -65,9 +72,9 @@ function stopReading() {
         } catch (_) {}
         activeProc = null;
         statusItem.hide();
+        spawn('pkill', ['-f', 'piper-reader'], { stdio: 'ignore' });
+        spawn('pkill', ['-x', 'play'],         { stdio: 'ignore' });
     }
-    spawn('pkill', ['-f', 'piper-reader'], { stdio: 'ignore' });
-    spawn('pkill', ['-x', 'play'],         { stdio: 'ignore' });
 }
 
 function resumeReading() {
@@ -99,13 +106,14 @@ function activate(context) {
 
         const scriptPath = path.join(__dirname, 'piper-reader');
         const baseArgs = buildArgs(cfg);
+        const spawnEnv = buildEnv(cfg);
         const editor = vscode.window.activeTextEditor;
         const selection = editor && !editor.selection.isEmpty
             ? editor.document.getText(editor.selection)
             : null;
 
         if (selection) {
-            activeProc = spawn(scriptPath, baseArgs, { stdio: ['pipe', 'ignore', 'pipe'], detached: true });
+            activeProc = spawn(scriptPath, baseArgs, { stdio: ['pipe', 'ignore', 'pipe'], detached: true, env: spawnEnv });
             activeProc.stdin.write(selection);
             activeProc.stdin.end();
             statusItem.text = `$(sync~spin) selection  $(primitive-square)`;
@@ -115,7 +123,7 @@ function activate(context) {
                 vscode.window.showErrorMessage('Piper Reader: no file to read.');
                 return;
             }
-            activeProc = spawn(scriptPath, [...baseArgs, filePath], { stdio: ['ignore', 'ignore', 'pipe'], detached: true });
+            activeProc = spawn(scriptPath, [...baseArgs, filePath], { stdio: ['ignore', 'ignore', 'pipe'], detached: true, env: spawnEnv });
             statusItem.text = `$(sync~spin) ${path.basename(filePath)}  $(primitive-square)`;
         }
 
@@ -179,7 +187,7 @@ function activate(context) {
         const scriptPath = path.join(__dirname, 'piper-reader');
         const args = [...buildArgs(cfg), '--output', saveUri.fsPath, filePath];
 
-        const proc = spawn(scriptPath, args, { stdio: 'ignore', detached: true });
+        const proc = spawn(scriptPath, args, { stdio: 'ignore', detached: true, env: buildEnv(cfg) });
         proc.unref();
 
         const statusBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left);

@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.0.6] - 2026-08-03
+
+### Fixed
+- Playback silently failing on first trigger: `stopReading()` unconditionally ran `pkill -f piper-reader` even when no prior process was active. Fixed by moving `pkill` calls inside the `if (activeProc)` guard.
+
+### Added
+- `piperReader.piperPath` extension setting: absolute path to `piper` executable. Leave empty to use `piper` from `PATH` (default behavior, no change for standard setups).
+
 ## [0.0.5] - 2026-08-01
 
 ### Added
