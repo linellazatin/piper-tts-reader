@@ -122,6 +122,7 @@ Click the status bar item (shown while reading) to stop playback at any time. Th
 | `piperReader.tempo`           | `1.1`              | Pitch-preserving speed (1.0=normal, 0.9=10% slower) |
 | `piperReader.soxGain`         | `-1`               | Sox gain in dB to prevent clipping                  |
 | `piperReader.speaker`         | _(empty)_          | Speaker ID for multi-speaker models                 |
+| `piperReader.piperPath`       | _(empty)_          | Absolute path to the `piper` executable. Set this if VSCodium cannot find `piper` at runtime (e.g. installed via `pip install --user` on a system with restricted GUI app PATH). Leave empty to use `piper` from PATH. |
 
 ---
 

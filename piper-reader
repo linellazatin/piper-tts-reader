@@ -241,7 +241,7 @@ cmd_read() {
                 printf '\r[%d/%d] playing...' "$n" "$total" >&2
                 # fade in each paragraph (10ms) to eliminate PCM discontinuity clicks.
                 # fade-out omitted: sox needs known length for fade-out on streams.
-                printf '%s\n' "$para" | piper "${PIPER_ARGS[@]}" --output-raw 2>/dev/null \
+                printf '%s\n' "$para" | "${PIPER_BIN:-piper}" "${PIPER_ARGS[@]}" --output-raw 2>/dev/null \
                   | sox -t raw -r "$SAMPLE_RATE" -e signed -b 16 -c 1 - \
                         -t raw - gain "$SOX_GAIN" fade t 0.01 tempo "$TEMPO"
             done >> "$TMP_RAW"
@@ -278,7 +278,7 @@ with open('$OUTPUT_FILE','wb') as f:
                 fi
                 n=$((n + 1))
                 printf '\r[%d/%d] playing...' "$n" "$total" >&2
-                printf '%s\n' "$para" | piper "${PIPER_ARGS[@]}" --output-raw 2>/dev/null \
+                printf '%s\n' "$para" | "${PIPER_BIN:-piper}" "${PIPER_ARGS[@]}" --output-raw 2>/dev/null \
                   | sox -t raw -r "$SAMPLE_RATE" -e signed -b 16 -c 1 - \
                         -t raw - gain "$SOX_GAIN" fade t 0.01 tempo "$TEMPO"
             done \
