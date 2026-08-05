@@ -23,9 +23,9 @@ Read any text or markdown file aloud using [piper-tts](https://github.com/OHF-vo
 
 | Platform | Status | Notes |
 |---|---|---|
-| Linux | Supported | Fully tested |
+| Linux | Supported | Requires `ffmpeg` and `piper-tts` (`pip install piper-tts`) |
 | macOS | Supported | Requires `brew install ffmpeg` and `pip install piper-tts` |
-| Windows | Supported (0.0.7+) | Requires piper for Windows and ffmpeg; see [Windows Setup](#windows-setup) |
+| Windows | Supported (0.1.0+) | Requires piper binary and ffmpeg; see [Windows Setup](#windows-setup) |
 
 ---
 
@@ -58,7 +58,7 @@ If it saves someone else from spending an evening searching through extension ma
 Install from VSIX:
 
 ```bash
-codium --install-extension piper-reader-0.0.x.vsix
+codium --install-extension piper-reader-0.1.0.vsix
 ```
 
 Or via the UI: Extensions panel -> `...` -> "Install from VSIX..."
@@ -127,7 +127,7 @@ Click the status bar item (shown while reading) to stop playback at any time. Th
 | `piperReader.tempo`           | `1.1`              | Pitch-preserving speed (1.0=normal, 0.9=10% slower) |
 | `piperReader.soxGain`         | `-1`               | ffmpeg gain in dB to prevent clipping               |
 | `piperReader.speaker`         | _(empty)_          | Speaker ID for multi-speaker models                 |
-| `piperReader.piperPath`       | _(empty)_          | Absolute path to the `piper` executable. Set this if VSCodium cannot find `piper` at runtime (e.g. installed via `pip install --user` on a system with restricted GUI app PATH). Leave empty to use `piper` from PATH. |
+| `piperReader.piperPath`       | _(empty)_          | Absolute path to the `piper` executable. Leave empty to use `piper` from PATH. Set this if VSCodium cannot find `piper` at runtime — common on Linux/macOS when installed via `pip install --user` into a PATH not visible to GUI apps, and on Windows when using the downloaded piper binary that has not been added to the system PATH. |
 
 ---
 
@@ -141,7 +141,7 @@ Click the status bar item (shown while reading) to stop playback at any time. Th
 
 ## CLI Usage
 
-> **Note:** The `piper-reader` bash script is deprecated as of 0.0.7. Use `piper-reader.js` instead — it works on Linux, macOS, and Windows and requires only Node.js, piper, and ffmpeg.
+> **Note:** The `piper-reader` bash script is deprecated as of 0.1.0. Use `piper-reader.js` instead — it works on Linux, macOS, and Windows and requires only Node.js, piper, and ffmpeg.
 
 ### Requirements
 
@@ -241,6 +241,8 @@ chmod +x piper-reader.js
 ./piper-reader.js notes.md
 ```
 
+On Windows, use `node piper-reader.js` directly — shebangs are not supported.
+
 ### Flag Reference
 
 
@@ -257,6 +259,7 @@ chmod +x piper-reader.js
 | `--tempo N`               | Pitch-preserving speed (1.0=normal, 0.9=10% slower)                                    |
 | `--sox-gain N`            | ffmpeg gain in dB to prevent clipping                                                  |
 | `--no-normalize`          | Disable piper audio normalization                                                      |
+| `--piper-path PATH`       | Absolute path to the piper executable (overrides `PIPER_BIN` env var)                 |
 | `-o`, `--output FILE.wav` | Save to WAV instead of playing                                                         |
 | `--download NAME`         | Download model from [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices) |
 | `--list`                  | List available models in`VOICES_DIR`                                                   |
