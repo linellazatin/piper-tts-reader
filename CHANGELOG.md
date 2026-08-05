@@ -2,6 +2,31 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.1.0] - 2026-08-05
+
+### Added
+- Windows support: full feature parity with Linux and macOS
+- `piper-reader.js` — cross-platform Node.js CLI replacing the `piper-reader` bash script; works on Linux, macOS, and Windows with no additional runtime dependency (Node.js is already required by the extension)
+- Stdin IPC protocol: extension communicates with the reader process via `pause`/`resume`/`stop` line commands over stdin, replacing POSIX signals
+- Windows mid-audio pause/resume via PowerShell `NtSuspendProcess`/`NtResumeProcess` (no native addon required)
+- CLI test suite: `test/cli.js` — 18 automated tests covering static checks, WAV save output, IPC commands, and error handling
+
+### Changed
+- **sox replaced with ffmpeg** across all platforms for audio processing (gain, tempo, fade-in); ffmpeg is cross-platform and covers all the same operations
+- Extension now spawns `piper-reader.js` via `process.execPath` (Electron's own Node binary) instead of invoking the bash script directly — works on all platforms without a system `node` on PATH
+- Selection mode: selected text is now written to a temp file instead of the script's stdin, freeing stdin for IPC on all invocations
+- `stopReading()` sends `stop` IPC command instead of `SIGTERM` to the process group
+- Pause/resume use stdin IPC (`pause`/`resume`) instead of `SIGSTOP`/`SIGCONT` on the process group
+
+### Deprecated
+- `piper-reader` bash script: still works on Linux/macOS for standalone CLI use, but is superseded by `piper-reader.js`
+
+### Removed
+- `pausedPgid` and all POSIX process-group signal code from `extension.js`
+- `spawn('pkill', ...)` cleanup calls
+- `detached: true` on child process spawns
+- sox dependency
+
 ## [0.0.6] - 2026-08-03
 
 ### Fixed

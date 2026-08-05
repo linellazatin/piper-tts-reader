@@ -2,12 +2,15 @@
   "name": "piper-reader",
   "displayName": "Piper Reader",
   "description": "Read files aloud using piper-tts via piper-reader",
-  "version": "0.0.6",
+  "version": "0.1.0",
   "publisher": "Lines",
   "repository": { "type": "git", "url": "https://github.com/linellazatin/piper-tts-reader" },
   "engines": { "vscode": "^1.75.0" },
   "categories": ["Machine Learning", "Other"],
   "main": "./extension.js",
+  "scripts": {
+    "test": "node test/cli.js"
+  },
   "contributes": {
     "commands": [
       {
@@ -106,7 +109,7 @@
         "piperReader.soxGain": {
           "type": "number",
           "default": -1,
-          "description": "Sox gain in dB applied after piper output to prevent clipping. 0 to disable."
+          "description": "ffmpeg gain in dB applied after piper output to prevent clipping. 0 to disable."
         },
         "piperReader.speaker": {
           "type": "string",

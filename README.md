@@ -7,7 +7,7 @@ Read any text or markdown file aloud using [piper-tts](https://github.com/OHF-vo
 - Reads plain text and markdown files aloud via piper-tts (own installation, called via wrapper)
 - Strips markdown syntax before speaking (no asterisks, hashes, or bracket noise)
 - Paragraph-by-paragraph generation with progress display
-- Pitch-preserving speed control via sox tempo (settings)
+- Pitch-preserving speed control via ffmpeg (settings)
 - Pause and resume playback at the exact audio position
 - Save output to WAV file
 - Download voice models directly from Hugging Face
@@ -23,9 +23,9 @@ Read any text or markdown file aloud using [piper-tts](https://github.com/OHF-vo
 
 | Platform | Status | Notes |
 |---|---|---|
-| Linux | Supported | Fully tested |
-| macOS | Supported | Requires `brew install sox` and `pip install piper-tts` |
-| Windows | Not supported | Requires bash and sox; WSL audio routing is not officially supported |
+| Linux | Supported | Requires `ffmpeg` and `piper-tts` (`pip install piper-tts`) |
+| macOS | Supported | Requires `brew install ffmpeg` and `pip install piper-tts` |
+| Windows | Supported (0.1.0+) | Requires piper binary and ffmpeg; see [Windows Setup](#windows-setup) |
 
 ---
 
@@ -58,18 +58,23 @@ If it saves someone else from spending an evening searching through extension ma
 Install from VSIX:
 
 ```bash
-codium --install-extension piper-reader-0.0.x.vsix
+codium --install-extension piper-reader-0.1.0.vsix
 ```
 
 Or via the UI: Extensions panel -> `...` -> "Install from VSIX..."
 
 ### Requirements
 
-- `piper-tts` -- `pip install piper-tts`
-- `sox` -- `sudo dnf install sox` (Linux) / `brew install sox` (macOS)
+- `piper-tts` -- `pip install piper-tts` (Linux/macOS) or the [official piper binary](https://github.com/OHF-voice/piper1-gpl/releases) (Windows)
+- `ffmpeg` (includes `ffplay`) -- see [platform instructions below](#requirements-by-platform)
 - At least one piper voice model (`.onnx` + `.onnx.json`)
 
-> **Windows:** not supported. The extension relies on a bash script and sox for audio playback. WSL is not officially supported either.
+#### Requirements by Platform
+
+| Dependency | Linux | macOS | Windows |
+|---|---|---|---|
+| piper | `pip install piper-tts` | `pip install piper-tts` | download binary from [releases](https://github.com/OHF-voice/piper1-gpl/releases) |
+| ffmpeg | `sudo apt/dnf install ffmpeg` | `brew install ffmpeg` | `winget install ffmpeg` or [ffmpeg.org](https://ffmpeg.org/download.html) |
 
 ### Setup
 
@@ -120,36 +125,37 @@ Click the status bar item (shown while reading) to stop playback at any time. Th
 | `piperReader.sentenceSilence` | `0.4`              | Seconds of silence after each sentence              |
 | `piperReader.volume`          | `0.75`             | Volume multiplier                                   |
 | `piperReader.tempo`           | `1.1`              | Pitch-preserving speed (1.0=normal, 0.9=10% slower) |
-| `piperReader.soxGain`         | `-1`               | Sox gain in dB to prevent clipping                  |
+| `piperReader.soxGain`         | `-1`               | ffmpeg gain in dB to prevent clipping               |
 | `piperReader.speaker`         | _(empty)_          | Speaker ID for multi-speaker models                 |
-| `piperReader.piperPath`       | _(empty)_          | Absolute path to the `piper` executable. Set this if VSCodium cannot find `piper` at runtime (e.g. installed via `pip install --user` on a system with restricted GUI app PATH). Leave empty to use `piper` from PATH. |
+| `piperReader.piperPath`       | _(empty)_          | Absolute path to the `piper` executable. Leave empty to use `piper` from PATH. Set this if VSCodium cannot find `piper` at runtime — common on Linux/macOS when installed via `pip install --user` into a PATH not visible to GUI apps, and on Windows when using the downloaded piper binary that has not been added to the system PATH. |
+
+---
+
+## Windows Setup
+
+1. Download the piper binary for Windows from the [piper-tts releases page](https://github.com/OHF-voice/piper1-gpl/releases) and add it to your PATH (or set `piperReader.piperPath` in VS Code settings).
+2. Install ffmpeg via `winget install ffmpeg`, [Chocolatey](https://chocolatey.org/) (`choco install ffmpeg`), or manually from [ffmpeg.org](https://ffmpeg.org/download.html). Make sure `ffmpeg` and `ffplay` are on your PATH.
+3. Set `piperReader.voicesDir` to your voices directory in VS Code settings.
 
 ---
 
 ## CLI Usage
 
+> **Note:** The `piper-reader` bash script is deprecated as of 0.1.0. Use `piper-reader.js` instead — it works on Linux, macOS, and Windows and requires only Node.js, piper, and ffmpeg.
+
 ### Requirements
 
-| Dependency  | Linux                    | macOS                  |
-| ------------- | -------------------------- | ------------------------ |
-| `piper-tts` | `pip install piper-tts`  | `pip install piper-tts` |
-| `sox`       | `sudo dnf install sox`   | `brew install sox`     |
-| `curl`      | Usually pre-installed    | Pre-installed          |
-
-> **Windows:** not supported. The script requires bash and sox. Windows users would need WSL, but audio routing via WSL is not officially supported.
+| Dependency | Linux | macOS | Windows |
+|---|---|---|---|
+| Node.js | `sudo apt/dnf install nodejs` | `brew install node` | [nodejs.org](https://nodejs.org/) |
+| piper | `pip install piper-tts` | `pip install piper-tts` | download binary from [releases](https://github.com/OHF-voice/piper1-gpl/releases) |
+| ffmpeg | `sudo apt/dnf install ffmpeg` | `brew install ffmpeg` | `winget install ffmpeg` |
 
 ### Install
 
 ```bash
 git clone https://github.com/linellazatin/piper-tts-reader.git
 cd piper-tts-reader
-chmod +x piper-reader
-```
-
-Optionally symlink to PATH:
-
-```bash
-ln -s "$PWD/piper-reader" ~/.local/bin/piper-reader
 ```
 
 ### Configuration
@@ -203,30 +209,39 @@ All values can be overridden per-invocation via CLI flags.
 
 ```bash
 # Read a file aloud
-./piper-reader notes.md
+node piper-reader.js notes.md
 
 # Read from stdin
-echo "Hello world" | ./piper-reader
-cat article.txt | ./piper-reader
+echo "Hello world" | node piper-reader.js
+cat article.txt | node piper-reader.js
 
 # Tune voice on the fly
-./piper-reader --noise-scale 0.9 --tempo 0.95 notes.md
+node piper-reader.js --noise-scale 0.9 --tempo 0.95 notes.md
 
 # Save to WAV instead of playing
-./piper-reader --output speech.wav notes.md
+node piper-reader.js --output speech.wav notes.md
 
 # Use a specific model
-./piper-reader --model en_US-lessac-high notes.md
+node piper-reader.js --model en_US-lessac-high notes.md
 
 # Multi-speaker model
-./piper-reader --model en_US-libritts-high --speaker 5 notes.md
+node piper-reader.js --model en_US-libritts-high --speaker 5 notes.md
 
 # List downloaded models
-./piper-reader --list
+node piper-reader.js --list
 
 # Download a model
-./piper-reader --download en_US-amy-medium
+node piper-reader.js --download en_US-amy-medium
 ```
+
+On Linux/macOS you can also invoke the script directly (it has a `#!/usr/bin/env node` shebang):
+
+```bash
+chmod +x piper-reader.js
+./piper-reader.js notes.md
+```
+
+On Windows, use `node piper-reader.js` directly — shebangs are not supported.
 
 ### Flag Reference
 
@@ -242,8 +257,9 @@ cat article.txt | ./piper-reader
 | `--sentence-silence N`    | Seconds of silence after each sentence                                                 |
 | `--volume N`              | Volume multiplier                                                                      |
 | `--tempo N`               | Pitch-preserving speed (1.0=normal, 0.9=10% slower)                                    |
-| `--sox-gain N`            | Sox gain in dB to prevent clipping                                                     |
+| `--sox-gain N`            | ffmpeg gain in dB to prevent clipping                                                  |
 | `--no-normalize`          | Disable piper audio normalization                                                      |
+| `--piper-path PATH`       | Absolute path to the piper executable (overrides `PIPER_BIN` env var)                 |
 | `-o`, `--output FILE.wav` | Save to WAV instead of playing                                                         |
 | `--download NAME`         | Download model from [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices) |
 | `--list`                  | List available models in`VOICES_DIR`                                                   |
@@ -272,11 +288,11 @@ Browse and audition voices at [rhasspy.github.io/piper-samples](https://rhasspy.
 Download via CLI (requires `VOICES_DIR` to be set in your config, or pass `--voices-dir`):
 
 ```bash
-./piper-reader --download en_US-amy-medium
-./piper-reader --download en_US-ryan-high
+node piper-reader.js --download en_US-amy-medium
+node piper-reader.js --download en_US-ryan-high
 
 # or without a config file:
-./piper-reader --voices-dir ~/voices --download en_US-amy-medium
+node piper-reader.js --voices-dir ~/voices --download en_US-amy-medium
 ```
 
 Or browse the full list at [huggingface.co/rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices).
