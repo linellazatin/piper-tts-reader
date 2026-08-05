@@ -1,10 +1,13 @@
 const vscode = require('vscode');
 const { spawn } = require('child_process');
 const path = require('path');
+const os   = require('os');
+const fs   = require('fs');
 
 let activeProc = null;
 let statusItem = null;
-let pausedPgid = null; // non-null when paused: the process group ID to SIGCONT
+let isPaused   = false;  // true while a pause command has been sent
+let selTmpFile = null;   // temp file path for selection text, cleaned up on exit
 
 function setPlayState(playing, paused) {
     vscode.commands.executeCommand('setContext', 'piperReader.isPlaying', playing);
@@ -60,42 +63,51 @@ function validateConfig(cfg) {
     return true;
 }
 
-function stopReading() {
-    const wasPaused = pausedPgid;
-    pausedPgid = null;
-    setPlayState(false, false);
-    if (activeProc) {
-        try {
-            // If paused (SIGSTOP'd), must SIGCONT before SIGTERM — stopped processes ignore SIGTERM
-            if (wasPaused) process.kill(-activeProc.pid, 'SIGCONT');
-            process.kill(-activeProc.pid, 'SIGTERM');
-        } catch (_) {}
-        activeProc = null;
-        statusItem.hide();
-        spawn('pkill', ['-f', 'piper-reader'], { stdio: 'ignore' });
-        spawn('pkill', ['-x', 'play'],         { stdio: 'ignore' });
+function cleanupSelTmp() {
+    if (selTmpFile) {
+        try { fs.unlinkSync(selTmpFile); } catch (_) {}
+        selTmpFile = null;
     }
 }
 
+function stopReading() {
+    isPaused = false;
+    setPlayState(false, false);
+    if (activeProc) {
+        try { activeProc.stdin.write('stop\n'); } catch (_) {}
+        // Give the script a moment to exit cleanly; force-kill if needed
+        const proc = activeProc;
+        setTimeout(() => { try { proc.kill(); } catch (_) {} }, 500);
+        activeProc = null;
+        statusItem.hide();
+    }
+    cleanupSelTmp();
+}
+
 function resumeReading() {
-    if (!pausedPgid) return;
-    const pgid = pausedPgid;
-    pausedPgid = null;
-    try { process.kill(-pgid, 'SIGCONT'); } catch (_) {}
+    if (!activeProc || !isPaused) return;
+    isPaused = false;
+    try { activeProc.stdin.write('resume\n'); } catch (_) {}
     setPlayState(true, false);
-    // Restore status bar from paused state — reuse [N/M] if present, else generic
     const match = statusItem.text.match(/\[(\d+)\/(\d+)\]/);
     const progress = match ? ` ${match[0]}` : '';
     statusItem.text = `$(sync~spin)${progress} playing...  $(primitive-square)`;
     statusItem.tooltip = 'Click to stop Piper Reader';
 }
 
+// Spawn piper-reader.js using the current Electron/Node binary (process.execPath).
+// This guarantees the correct Node.js runtime on all platforms without relying
+// on a system 'node' being on PATH.
+function spawnScript(args, spawnOpts) {
+    const scriptPath = path.join(__dirname, 'piper-reader.js');
+    return spawn(process.execPath, [scriptPath, ...args], spawnOpts);
+}
+
 function activate(context) {
     statusItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left);
     statusItem.command = 'piper-reader.stop';
     context.subscriptions.push(statusItem);
-    
-    // Initialize context keys
+
     setPlayState(false, false);
 
     const readCmd = vscode.commands.registerCommand('piper-reader.readFile', (uri) => {
@@ -104,28 +116,33 @@ function activate(context) {
 
         stopReading();
 
-        const scriptPath = path.join(__dirname, 'piper-reader');
-        const baseArgs = buildArgs(cfg);
-        const spawnEnv = buildEnv(cfg);
-        const editor = vscode.window.activeTextEditor;
+        const baseArgs  = buildArgs(cfg);
+        const spawnEnv  = buildEnv(cfg);
+        const editor    = vscode.window.activeTextEditor;
         const selection = editor && !editor.selection.isEmpty
             ? editor.document.getText(editor.selection)
             : null;
 
+        let fileArg;
         if (selection) {
-            activeProc = spawn(scriptPath, baseArgs, { stdio: ['pipe', 'ignore', 'pipe'], detached: true, env: spawnEnv });
-            activeProc.stdin.write(selection);
-            activeProc.stdin.end();
+            // Write selection to a temp file so stdin stays free for IPC.
+            selTmpFile = path.join(os.tmpdir(), `piper-selection-${process.pid}-${Date.now()}.txt`);
+            fs.writeFileSync(selTmpFile, selection, 'utf8');
+            fileArg = selTmpFile;
             statusItem.text = `$(sync~spin) selection  $(primitive-square)`;
         } else {
-            const filePath = uri ? uri.fsPath : editor?.document.uri.fsPath;
-            if (!filePath) {
+            fileArg = uri ? uri.fsPath : editor?.document.uri.fsPath;
+            if (!fileArg) {
                 vscode.window.showErrorMessage('Piper Reader: no file to read.');
                 return;
             }
-            activeProc = spawn(scriptPath, [...baseArgs, filePath], { stdio: ['ignore', 'ignore', 'pipe'], detached: true, env: spawnEnv });
-            statusItem.text = `$(sync~spin) ${path.basename(filePath)}  $(primitive-square)`;
+            statusItem.text = `$(sync~spin) ${path.basename(fileArg)}  $(primitive-square)`;
         }
+
+        activeProc = spawnScript([...baseArgs, fileArg], {
+            stdio: ['pipe', 'ignore', 'pipe'],
+            env: spawnEnv,
+        });
 
         activeProc.stderr.on('data', (chunk) => {
             const line = chunk.toString().replace(/\r/g, '\n').trim().split('\n').filter(Boolean).pop();
@@ -135,19 +152,21 @@ function activate(context) {
         setPlayState(true, false);
         statusItem.tooltip = 'Click to stop Piper Reader';
         statusItem.show();
+
         activeProc.on('exit', () => {
             activeProc = null;
-            if (!pausedPgid) { setPlayState(false, false); statusItem.hide(); }
+            isPaused = false;
+            cleanupSelTmp();
+            setPlayState(false, false);
+            statusItem.hide();
         });
     });
 
     const pauseCmd = vscode.commands.registerCommand('piper-reader.pause', () => {
-        if (!activeProc) return;
-        const pgid = activeProc.pid;
-        pausedPgid = pgid;
-        try { process.kill(-pgid, 'SIGSTOP'); } catch (_) {}
+        if (!activeProc || isPaused) return;
+        isPaused = true;
+        try { activeProc.stdin.write('pause\n'); } catch (_) {}
         setPlayState(false, true);
-        // Update status bar but keep showing — activeProc still alive (just frozen)
         const match = statusItem.text.match(/\[(\d+)\/(\d+)\]/);
         const progress = match ? ` ${match[0]}` : '';
         statusItem.text = `$(debug-pause) Paused${progress}  $(primitive-square)`;
@@ -155,7 +174,6 @@ function activate(context) {
     });
 
     const resumeCmd = vscode.commands.registerCommand('piper-reader.resume', () => {
-        if (!pausedPgid) return;
         resumeReading();
     });
 
@@ -184,11 +202,9 @@ function activate(context) {
 
         const cfg = vscode.workspace.getConfiguration('piperReader');
         if (!validateConfig(cfg)) return;
-        const scriptPath = path.join(__dirname, 'piper-reader');
-        const args = [...buildArgs(cfg), '--output', saveUri.fsPath, filePath];
 
-        const proc = spawn(scriptPath, args, { stdio: 'ignore', detached: true, env: buildEnv(cfg) });
-        proc.unref();
+        const args = [...buildArgs(cfg), '--output', saveUri.fsPath, filePath];
+        const proc = spawnScript(args, { stdio: 'ignore', env: buildEnv(cfg) });
 
         const statusBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left);
         statusBar.text = `$(sync~spin) Piper: saving ${path.basename(saveUri.fsPath)}...`;
