@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.1.1] - 2026-08-08
+
+### Fixed
+- `piper-reader` bash script: replaced remaining `sox`/`play` calls with `ffmpeg`/`ffplay` — sox was missed when the Node.js CLI was migrated in 0.1.0
+- `piper-reader` bash script: live playback now uses per-paragraph `piper → ffmpeg (WAV) → ffplay` chain, matching `piper-reader.js` behaviour; fixes silent exit caused by ffplay rejecting raw PCM input with `-ac` option not found
+
 ## [0.1.0] - 2026-08-05
 
 ### Added
