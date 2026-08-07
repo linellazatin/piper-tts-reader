@@ -63,7 +63,7 @@ Voice tuning:
   -s, --speaker ID           Speaker ID for multi-speaker models (default: 0)
       --sentence-silence N   Seconds of silence after each sentence (default: $SENTENCE_SILENCE)
       --volume N             Volume multiplier       (default: $VOLUME)
-      --sox-gain N           Sox gain in dB to prevent clipping (default: $SOX_GAIN)
+      --sox-gain N           Gain in dB applied after piper output to prevent clipping (default: $SOX_GAIN)
       --tempo N              Post-process speed (pitch-preserving, 1.0=normal, 0.9=10% slower) (default: $TEMPO)
       --no-normalize         Disable audio normalization
 
@@ -224,9 +224,7 @@ cmd_read() {
     total="$(printf '%s\n' "$text" | awk 'BEGIN{RS=""; n=0} NF{n++} END{print n}')"
 
     if [[ -n "$OUTPUT_FILE" ]]; then
-        # WAV output: paragraph-split raw PCM -> prepend WAV header via sox or aplay trick.
-        # piper -f writes a complete WAV per call; we need one WAV from many paragraphs.
-        # Use sox if available, otherwise raw PCM + manual WAV header via aplay to file.
+        # WAV output: accumulate raw PCM from each paragraph, then wrap into WAV via ffmpeg.
         TMP_RAW="$(mktemp /tmp/piper-reader-XXXXXX.raw)"
 
         local n=0
@@ -242,48 +240,38 @@ cmd_read() {
                 # fade in each paragraph (10ms) to eliminate PCM discontinuity clicks.
                 # fade-out omitted: sox needs known length for fade-out on streams.
                 printf '%s\n' "$para" | "${PIPER_BIN:-piper}" "${PIPER_ARGS[@]}" --output-raw 2>/dev/null \
-                  | sox -t raw -r "$SAMPLE_RATE" -e signed -b 16 -c 1 - \
-                        -t raw - gain "$SOX_GAIN" fade t 0.01 tempo "$TEMPO"
+                  | ffmpeg -loglevel quiet \
+                           -f s16le -ar "$SAMPLE_RATE" -ac 1 -i pipe:0 \
+                           -af "volume=${SOX_GAIN}dB,afade=t=in:d=0.01,atempo=${TEMPO}" \
+                           -f s16le -acodec pcm_s16le pipe:1
             done >> "$TMP_RAW"
         printf '\n' >&2
 
-        if command -v sox &>/dev/null; then
-            sox -t raw -r "$SAMPLE_RATE" -e signed -b 16 -c 1 "$TMP_RAW" \
-                "$OUTPUT_FILE" gain "$SOX_GAIN"
-        else
-            python3 -c "
-import struct
-raw = open('$TMP_RAW','rb').read()
-n = len(raw)
-with open('$OUTPUT_FILE','wb') as f:
-    f.write(b'RIFF')
-    f.write(struct.pack('<I', 36 + n))
-    f.write(b'WAVEfmt ')
-    f.write(struct.pack('<IHHIIHH', 16, 1, 1, $SAMPLE_RATE, $SAMPLE_RATE*2, 2, 16))
-    f.write(b'data')
-    f.write(struct.pack('<I', n))
-    f.write(raw)
-"
-        fi
+        ffmpeg -loglevel quiet \
+               -f s16le -ar "$SAMPLE_RATE" -ac 1 -i "$TMP_RAW" \
+               -af "volume=${SOX_GAIN}dB" \
+               "$OUTPUT_FILE"
         echo "Saved to $OUTPUT_FILE" >&2
     else
-        # Live playback: split into paragraphs, one piper call each.
+        # Live playback: one piper→ffmpeg(wav)→ffplay chain per paragraph.
+        # ffmpeg outputs WAV so ffplay needs no -ac/-ar (format carries that info).
+        # ffplay stderr is suppressed: it emits ESC[2K\r\n even with -loglevel quiet.
         local n=0
-        printf '%s\n' "$text" \
-          | perl -0777 -ne 'for (split /\n\n+/) { print "$_\0" if /\S/ }' \
-          | while IFS= read -r -d '' para; do
-                if [[ $((n + 1)) -le $START_PARA ]]; then
-                    n=$((n + 1))
-                    continue
-                fi
+        while IFS= read -r -d '' para; do
+            if [[ $((n + 1)) -le $START_PARA ]]; then
                 n=$((n + 1))
-                printf '\r[%d/%d] playing...' "$n" "$total" >&2
-                printf '%s\n' "$para" | "${PIPER_BIN:-piper}" "${PIPER_ARGS[@]}" --output-raw 2>/dev/null \
-                  | sox -t raw -r "$SAMPLE_RATE" -e signed -b 16 -c 1 - \
-                        -t raw - gain "$SOX_GAIN" fade t 0.01 tempo "$TEMPO"
-            done \
-          | { printf '\rplaying...          \n' >&2
-              play -q -t raw -r "$SAMPLE_RATE" -e signed -b 16 -c 1 -; }
+                continue
+            fi
+            n=$((n + 1))
+            printf '\r[%d/%d] playing...' "$n" "$total" >&2
+            printf '%s\n' "$para" | "${PIPER_BIN:-piper}" "${PIPER_ARGS[@]}" --output-raw 2>/dev/null \
+              | ffmpeg -hide_banner -loglevel error \
+                       -f s16le -ar "$SAMPLE_RATE" -ac 1 -i pipe:0 \
+                       -af "afade=t=in:d=0.01,volume=${SOX_GAIN}dB,atempo=${TEMPO}" \
+                       -f wav pipe:1 2>/dev/null \
+              | ffplay -nodisp -autoexit -f wav -i pipe:0 2>/dev/null
+        done < <(printf '%s\n' "$text" | perl -0777 -ne 'for (split /\n\n+/) { print "$_\0" if /\S/ }')
+        printf '\rplaying...          \n' >&2
     fi
 }
 
